@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bitcoin Bottom Signals</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a forecaster's desk — calm, precise, every number dated and sourced.
+   IDEA: a weather map for a market bottom: time windows are fronts, on-chain levels are isobars.
+   PICTURE: log price chart with realized price / 200-week / balanced floor, plus a timing strip of Cowen's windows.
+   COLOUR and TYPE: navy ground, cold blue→teal for "not yet", yellow for "near", hot red for "signal met". Red Hat Display + Text.
+   LAYOUT: verdict + key figures, main chart, signal table, bear-market overlay, Cowen's playbook. */
+:root{color-scheme:dark;--bg:#0b1433;--panel:#111d45;--line:#26346b;--ink:#eef1fb;--mute:#9aa6cf;--blue:#3b4fd8;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Red Hat Display",system-ui,sans-serif}
+.band{padding:clamp(22px,3.5vw,52px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.4vw,50px);line-height:1.05;font-weight:800;margin:0 0 10px;text-wrap:balance}
+h2{font-size:26px;line-height:1.15;margin:0 0 6px;font-weight:800}
+.sub{color:var(--mute);margin:0;max-width:70ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:22px}
+.kpi{background:var(--panel);padding:14px 16px}.kpi b{display:block;font:800 clamp(22px,2.6vw,30px)/1.1 "Red Hat Display",sans-serif;white-space:nowrap}
+.kpi span{font-size:13px;color:var(--mute)}
+.fig{position:relative;min-height:440px;margin-top:14px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+#ov{min-height:360px}
+.tip{position:absolute;pointer-events:none;background:#050a1f;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.4;display:none;z-index:2;white-space:nowrap}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.btns{display:flex;gap:6px}.btns button{font:500 14px "Red Hat Text",sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:0 14px;min-height:40px;cursor:pointer}
+.btns button[aria-pressed=true]{background:var(--blue);border-color:var(--blue)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--yel);outline-offset:2px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);margin-top:8px}.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-size:15px}
+th{text-align:left;font-weight:500;color:var(--mute);font-size:13px;border-bottom:1px solid var(--line);padding:8px 10px}
+td{border-bottom:1px solid var(--line);padding:10px;vertical-align:top}
+td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+.st{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;font-weight:700;font-size:14px}
+.st::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor}
+.met{color:var(--red)}.near{color:var(--yel)}.no{color:var(--teal)}.win{color:#ff9a5a}.na{color:var(--mute)}
+.grp td{background:var(--panel);font:800 14px "Red Hat Display",sans-serif;color:var(--mute);padding:6px 10px}
+.small{font-size:13px;color:var(--mute)}
+.manual{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:12px}
+.manual label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.manual input,.manual select{font:16px "Red Hat Text",sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}.card h3{margin:0 0 6px;font:800 17px "Red Hat Display",sans-serif}.card p{margin:0;color:var(--mute);font-size:15px}
+.err{color:var(--yel)}
+a{color:var(--teal)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.grp td{padding-inline-start:0}.grp td::before{display:none}}
+@media(prefers-reduced-motion:no-preference){.pulse{animation:p 2s ease-in-out infinite}@keyframes p{50%{opacity:.35}}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+
+<section class="band">
+  <h1 id="verdict">Loading live bitcoin data…</h1>
+  <p class="sub" id="lede">Benjamin Cowen's bottom framework, checked against live prices and on-chain data: time windows say <em>when</em>, cost-basis levels say <em>how low</em>.</p>
+  <div class="kpis" id="kpis"></div>
+</section>
+
+<section class="band" id="chart">
+  <div class="row"><h2>Price against Cowen's floors</h2>
+    <div class="btns" id="rng"><button data-r="1y">1 year</button><button data-r="cyc" aria-pressed="true">This cycle</button><button data-r="all">Since 2012</button></div></div>
+  <div class="fig" id="pf"><svg id="pc"></svg><div class="tip" id="pt"></div></div>
+  <div class="legend"><span><i style="background:var(--ink)"></i>Bitcoin price (log)</span><span><i style="background:var(--teal)"></i>Realized price (average holder cost)</span><span><i style="background:var(--yel)"></i>200-week moving average</span><span><i style="background:var(--red)"></i>Balanced price (your input)</span></div>
+  <div class="legend" id="lanes"></div>
+</section>
+
+<section class="band" id="signals">
+  <h2>Signal checklist</h2>
+  <p class="sub">Red = bottom signal met, yellow = close, teal = not yet. Live rows refresh on load; dated rows are Cowen's latest readings you can update below.</p>
+  <table class="stack"><thead><tr><th>Signal</th><th>Now</th><th>Bottom when</th><th>Status</th></tr></thead><tbody id="tb"></tbody></table>
+  <details style="margin-top:18px"><summary class="small" style="cursor:pointer">Update the readings that have no free live source (saved in this browser)</summary>
+  <div class="manual">
+    <label>Balanced price ($) — Cowen 21 Nov: 37,300<input id="m_bal" type="number" inputmode="decimal"></label>
+    <label>On-chain risk score (0–1) — Cowen 21 Nov: 0.149<input id="m_risk" type="number" step="0.001" inputmode="decimal"></label>
+    <label>Supply in profit (%) — bottoms at 35–45%<input id="m_sip" type="number" inputmode="decimal" placeholder="unknown"></label>
+    <label>Nasdaq drawdown (%) — Cowen 21 Nov: 20<input id="m_ndq" type="number" inputmode="decimal"></label>
+    <label>Silver has bottomed? — Cowen 25 Nov: no<select id="m_slv"><option value="no">No, still falling</option><option value="yes">Yes</option></select></label>
+  </div></details>
+</section>
+
+<section class="band" id="overlay">
+  <h2>This bear market against the last three</h2>
+  <p class="sub">Drawdown from each cycle's peak, by days since the peak. Past bottoms came on days 364, 365 and 406 (Cowen's counts).</p>
+  <div class="fig" id="of"><svg id="ov"></svg><div class="tip" id="ot"></div></div>
+  <div class="legend" id="olg"></div>
+</section>
+
+<section class="band" id="plan">
+  <h2>Cowen's playbook, and where it stands</h2>
+  <div class="cards" id="cards"></div>
+  <p class="small" style="margin-top:18px">Sources: live prices from Binance (Coinbase fallback), on-chain realized value and market value from Coin Metrics Community API, sentiment from alternative.me Fear &amp; Greed, gold from PAX Gold (PAXG). Framework and dated readings summarized from Benjamin Cowen's Into the Cryptoverse videos (as of late Nov 2026). Cowen's opinions, not investment advice. <span id="stamp"></span></p>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s), DAY=864e5, D=s=>Date.parse(s+'T00:00:00Z');
+const NOW=Date.now(), TODAY=Math.floor(NOW/DAY)*DAY;
+const LOW=D('2022-11-21'), PEAK=D('2025-10-06'), HIKE=D('2026-09-16'), DCA=D('2026-07-01');
+const WIN=[
+  {n:'Days from 2022 low: 1,424–1,432',a:LOW+1424*DAY,b:LOW+1432*DAY,c:'#3b4fd8'},
+  {n:'Days from Oct 2025 peak: 364–406',a:PEAK+364*DAY,b:PEAK+406*DAY,c:'#4fc1c6'},
+  {n:'Days after Sept hike: 49–94',a:HIKE+49*DAY,b:HIKE+94*DAY,c:'#f7e463'},
+  {n:"Cowen's 21 Nov window: to mid-Jan",a:D('2026-11-21'),b:D('2027-01-15'),c:'#e8452c'}];
+const usd=v=>v==null||!isFinite(v)?'—':'$'+Math.round(v).toLocaleString('en-US');
+const pct=(v,d=0)=>v==null||!isFinite(v)?'—':(v>0?'+':'')+(v*100).toFixed(d)+'%';
+const dstr=t=>new Date(t).toLocaleDateString('en-US',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const S={range:'cyc'};
+const J=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()};
+const store={get(k){try{return localStorage.getItem('btcb_'+k)}catch(e){return null}},set(k,v){try{localStorage.setItem('btcb_'+k,v)}catch(e){}}};
+const M={bal:37300,risk:0.149,sip:'',ndq:20,slv:'no'};
+for(const k in M){const v=store.get(k);if(v!==null)M[k]=v;const el=$('#m_'+k);el.value=M[k];el.addEventListener('input',()=>{M[k]=el.value;store.set(k,el.value);render()})}
+
+async function load(){
+  const cmU='https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=PriceUSD,CapMVRVCur,CapMrktCurUSD&frequency=1d&page_size=10000&start_time=2010-07-18';
+  const tasks=[
+    (async()=>{let u=cmU,rows=[],n=0;while(u&&n++<4){const j=await J(u);rows.push(...j.data);u=j.next_page_url}
+      S.cm=rows.filter(r=>r.PriceUSD&&r.CapMVRVCur).map(r=>{const p=+r.PriceUSD,m=+r.CapMVRVCur,mc=+r.CapMrktCurUSD;return{t:D(r.time.slice(0,10)),p,mvrv:m,mc,rc:mc/m,rp:p/m}})})(),
+    (async()=>{try{S.live=+(await J('https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT')).price;S.liveSrc='Binance'}
+      catch(e){S.live=+(await J('https://api.exchange.coinbase.com/products/BTC-USD/ticker')).price;S.liveSrc='Coinbase'}})(),
+    (async()=>{S.dk=(await J('https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=15')).map(k=>({t:k[0],h:+k[2],l:+k[3],c:+k[4]}))})(),
+    (async()=>{S.fg=(await J('https://api.alternative.me/fng/?limit=30')).data.map(d=>+d.value)})(),
+    (async()=>{S.gold=(await J('https://api.binance.com/api/v3/klines?symbol=PAXGUSDT&interval=1d&limit=150')).map(k=>({t:k[0],c:+k[4]}))})()];
+  const res=await Promise.allSettled(tasks);
+  S.errs=res.map((r,i)=>r.status==='rejected'?['Coin Metrics','live price','daily candles','Fear & Greed','gold'][i]:null).filter(Boolean);
+  if(!S.cm){$('#verdict').textContent='Could not reach Coin Metrics';$('#lede').innerHTML='<span class="err">The on-chain feed failed to load. Check your connection and reload.</span>';return}
+  derive();render();
+}
+
+function derive(){
+  const c=S.cm,last=c[c.length-1];
+  let s=0,s2=0;for(const r of c){s+=r.mc;s2+=r.mc*r.mc}
+  S.sd=Math.sqrt(s2/c.length-(s/c.length)**2);
+  let sum=0;for(let i=0;i<c.length;i++){sum+=c[i].p;if(i>=1400)sum-=c[i-1400].p;c[i].ma=i>=1399?sum/1400:null}
+  const sun=c.filter(r=>new Date(r.t).getUTCDay()===0);
+  const wk=sun.map(r=>r.p);
+  S.ma20=wk.slice(-20).reduce((a,b)=>a+b,0)/20;
+  let e=wk[0];const k=2/22;for(const v of wk)e=v*k+e*(1-k);S.ema21=e;
+  S.price=S.live||last.p; S.supply=last.mc/last.p; S.rp=last.rp; S.cmDate=last.t;
+  S.mvrv=S.price/S.rp; S.z=(S.price*S.supply-last.rc)/S.sd; S.ma200=last.ma;
+  S.ath=Math.max(...c.map(r=>r.p),S.price); S.dd=S.price/S.ath-1;
+  if(S.dk){const hi=Math.max(...S.dk.slice(-7).map(k=>k.h));S.wk=S.price/hi-1}
+  const peaks=['2013-12-04','2017-12-17','2021-11-08','2025-10-06'].map(g=>{const t=D(g);let b=null;for(const r of c)if(Math.abs(r.t-t)<45*DAY&&(!b||r.p>b.p))b=r;return b});
+  const cols=['#3b4fd8','#4fc1c6','#f7e463','#e8452c'];
+  S.cycles=peaks.map((pk,i)=>{const pts=c.filter(r=>r.t>=pk.t&&r.t<=pk.t+520*DAY).map(r=>({d:Math.round((r.t-pk.t)/DAY),v:r.p/pk.p-1}));
+    if(i===3&&S.live&&TODAY>c[c.length-1].t)pts.push({d:Math.round((TODAY-pk.t)/DAY),v:S.live/pk.p-1});
+    const lo=pts.slice(0,i===3?undefined:450).reduce((a,b)=>b.v<a.v?b:a);return{pk,pts,lo,c:cols[i],y:new Date(pk.t).getUTCFullYear(),cur:i===3}});
+  if(S.gold){const g=S.gold.slice(-120);const lo=g.reduce((a,b)=>b.c<a.c?b:a);S.goldLoDays=Math.round((TODAY-lo.t)/DAY);S.goldUp=g[g.length-1].c/lo.c-1}
+}
+
+function winStatus(w){if(TODAY<w.a)return['no',Math.round((w.a-TODAY)/DAY)+' days until window'];if(TODAY<=w.b)return['win','Inside window'];return['met','Window passed '+Math.round((TODAY-w.b)/DAY)+' days ago']}
+const L={met:'Signal met',near:'Close',no:'Not yet',win:'In window',na:'No data'};
+
+function signals(){
+  const dLow=Math.round((TODAY-LOW)/DAY),dPk=Math.round((TODAY-PEAK)/DAY),dHk=Math.round((TODAY-HIKE)/DAY);
+  const bal=+M.bal,risk=+M.risk,sip=M.sip===''?null:+M.sip,ndq=+M.ndq;
+  const cmp=(v,thr,nearF)=>v==null||!isFinite(v)?'na':v<thr?'met':v<thr*nearF?'near':'no';
+  const fgNow=S.fg?S.fg[0]:null,fgAvg=S.fg?S.fg.reduce((a,b)=>a+b,0)/S.fg.length:null;
+  return [
+    ['Time: when'],
+    ['Days since the Nov 2022 cycle low',dLow.toLocaleString('en-US')+' days','Day 1,424–1,432 (last two bottoms)',...winStatus(WIN[0]),true],
+    ['Days since the Oct 2025 peak',dPk+' days','Day 364–406 (past bear markets)',...winStatus(WIN[1]),true],
+    ['Days since the Sept 2026 rate hike',dHk+' days','Day 49 (2022) to ~94 (his Dec estimate)',...winStatus(WIN[2]),true],
+    ["Midterm-year window (Cowen, 21 Nov)",dstr(TODAY),'Late Nov 2026 to mid-Jan 2027',...winStatus(WIN[3]),true],
+    ['Price and on-chain: how low'],
+    ['Realized price (live, Coin Metrics)',usd(S.rp)+' · price '+pct(S.mvrv-1,1),'Price below it (every past bear)',cmp(S.mvrv,1,1.08),S.mvrv<1?'Price is below average holder cost':'Needs a break below '+usd(S.rp),true],
+    ['MVRV Z-score (live)',S.z.toFixed(2),'Below 0',cmp(S.z,0,Infinity)==='met'?'met':S.z<0.3?'near':'no',S.z<0?'Bottoms came after it went below zero':'Above zero',true],
+    ['200-week moving average (live)',usd(S.ma200)+' · price '+pct(S.price/S.ma200-1),'Below it; past capitulations ~30% under',S.price<S.ma200*0.75?'met':S.price<S.ma200?'near':'no',S.price<S.ma200?'Below, '+(S.price<S.ma200*0.75?'deep':'not yet ~30% under'):'Above',true],
+    ['Bear market band (20-week SMA / 21-week EMA)',usd(S.ma20)+' / '+usd(S.ema21),'Context: rallies rejected below it',S.price<Math.min(S.ma20,S.ema21)?'no':'near',S.price<Math.min(S.ma20,S.ema21)?'Still under the band: bear trend intact':'Price reclaimed the band',true],
+    ['Balanced price (your input)',usd(bal)+' · price '+pct(S.price/bal-1),'Touched only at full capitulation',cmp(S.price,bal,1.15),'Not his base case',false],
+    ['On-chain risk score (your input)',isFinite(risk)?risk.toFixed(3):'—','Below 0.1',cmp(risk,0.1,1.6),'Cowen paid chart',false],
+    ['Supply in profit (your input)',sip==null?'—':sip+'%','About 35–45%',sip==null?'na':sip<=45?'met':sip<=52?'near':'no','Lines cross 1–4 months before low',false],
+    ['Capitulation and confirmation'],
+    ['Drop from 7-day high (live)',pct(S.wk,1),'30–40% in one week → he calls it',S.wk==null?'na':S.wk<=-0.3?'met':S.wk<=-0.18?'near':'no','Instant bottom call trigger',true],
+    ['Drawdown from all-time high (live)',pct(S.dd,1),'Past bears: about −77% to −84%',S.dd<=-0.72?'met':S.dd<=-0.6?'near':'no','Smaller drops expected as cycles mature',true],
+    ['Fear & Greed (live, alternative.me)',fgNow==null?'—':fgNow+' now · '+Math.round(fgAvg)+' 30-day avg','Everyone agrees it is a bear',fgAvg==null?'na':fgAvg<=25?'met':fgAvg<=40?'near':'no','Sentiment',true],
+    ['Gold bottomed first (live, PAXG)',S.goldLoDays==null?'—':'120-day low '+S.goldLoDays+' days ago · '+pct(S.goldUp,1)+' since','Metals bottom before bitcoin',S.goldLoDays==null?'na':S.goldLoDays>=21&&S.goldUp>0.03?'met':S.goldLoDays>=7?'near':'no','2018, 2022 pattern',true],
+    ['Silver bottomed first (your input)',M.slv==='yes'?'Yes':'No','Metals bottom before bitcoin',M.slv==='yes'?'met':'no','Silver $38 and falling on 25 Nov',false],
+    ['Nasdaq second correction (your input)',ndq+'% down','~20%+ (23% at end-2018)',cmp(-ndq,-20,0.75)==='met'||ndq>=20?'met':ndq>=15?'near':'no','Bitcoin bottomed during it',false]];
+}
+
+function render(){
+  const sg=signals(),rows=sg.filter(r=>r.length>1),met=rows.filter(r=>r[3]==='met'||r[3]==='win').length;
+  $('#tb').innerHTML=sg.map(r=>r.length===1?`<tr class="grp"><td colspan="4">${esc(r[0])}</td></tr>`:
+    `<tr><td>${esc(r[0])}${r[5]?'':' <span class="small">· dated</span>'}</td><td class="n">${esc(r[1])}</td><td>${esc(r[2])}</td><td><span class="st ${r[3]}">${L[r[3]]}</span><div class="small">${esc(r[4])}</div></td></tr>`).join('');
+  const below=S.mvrv<1;
+  $('#verdict').textContent=`${met} of ${rows.length} bottom signals are on — bitcoin is ${below?'below':Math.abs((S.mvrv-1)*100).toFixed(1)+'% above'} its realized price`;
+  $('#lede').textContent=`Every time window Cowen watches is open or already passed, so this is the zone where he expects the low. The price side decides how deep: realized price ${usd(S.rp)} first, balanced price ${usd(+M.bal)} only at full capitulation.`;
+  const k=[[usd(S.price),'Bitcoin now ('+(S.liveSrc||'Coin Metrics close')+')'],[usd(S.rp),'Realized price · '+dstr(S.cmDate)],['Day '+Math.round((TODAY-PEAK)/DAY),'Since Oct 2025 peak'],[pct(S.dd,0),'From all-time high '+usd(S.ath)],[S.z.toFixed(2),'MVRV Z-score (bottom < 0)']];
+  $('#kpis').innerHTML=k.map(x=>`<div class="kpi"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('');
+  $('#lanes').innerHTML=WIN.map(w=>`<span><i style="background:${w.c};height:10px"></i>${esc(w.n)} (${dstr(w.a).replace(/, \d{4}/,'')}–${dstr(w.b)})</span>`).join('');
+  const dcaDays=Math.round((TODAY-DCA)/DAY);
+  const cards=[['Buy gradually through the window',`He dollar-cost averages from 1 July of the midterm year instead of calling the low: day ${dcaDays} of that plan today.`],
+    ['Q4 of a midterm year: don\'t sell','He calls it the one time in the cycle not to sell. Today is '+(new Date(TODAY).getUTCMonth()>=9?'inside':'outside')+' that quarter.'],
+    ['Switch rule','Assume the time path. If a sudden crash resets price indicators early (March 2020), switch to the price path. A 30–40% weekly drop → bottom call. Now: '+pct(S.wk,1)+' from the 7-day high.'],
+    ['Then confirm on the chart','The window says when to watch; the wiki\'s bottom confirmation checklist says when the turn is real: a higher low, a break of a swing high, volume.']];
+  $('#cards').innerHTML=cards.map(c=>`<div class="card"><h3>${esc(c[0])}</h3><p>${esc(c[1])}</p></div>`).join('');
+  $('#stamp').textContent='Loaded '+new Date().toLocaleString()+'.'+(S.errs.length?' Unavailable: '+S.errs.join(', ')+'.':'');
+  drawPrice();drawOv();
+}
+
+function ticks(lo,hi){const out=[];for(let e=Math.floor(Math.log10(lo));e<=Math.ceil(Math.log10(hi));e++)for(const m of (Math.log10(hi/lo)>2.2?[1]:[1,2,5])){const v=m*10**e;if(v>=lo&&v<=hi)out.push(v)}return out}
+const fmtK=v=>v>=1000?'$'+(v/1000)+'k':'$'+v;
+
+function drawPrice(){
+  const s=$('#pc'),W=s.clientWidth,H=s.clientHeight;if(!W||!S.cm)return;
+  const narrow=W<520,pl=narrow?40:56,pr=10,pt=10,strip=WIN.length*12+14,pb=H-strip-24;
+  const t0=S.range==='1y'?TODAY-365*DAY:S.range==='cyc'?D('2022-01-01'):D('2012-01-01'),t1=Math.max(TODAY+20*DAY,D('2027-02-01'));
+  const pts=S.cm.filter(r=>r.t>=t0);
+  let lo=Math.min(...pts.map(r=>Math.min(r.p,r.rp)),+M.bal||Infinity)*0.85,hi=Math.max(...pts.map(r=>r.p))*1.12;
+  const X=t=>pl+(t-t0)/(t1-t0)*(W-pl-pr),Y=v=>pt+(Math.log(hi)-Math.log(v))/(Math.log(hi)-Math.log(lo))*(pb-pt);
+  const path=(f)=>{let d='',on=false;for(const r of pts){const v=f(r);if(v==null){on=false;continue}d+=(on?'L':'M')+X(r.t).toFixed(1)+','+Y(v).toFixed(1);on=true}return d};
+  let g='';
+  for(const v of ticks(lo,hi))g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="#26346b"/><text x="${pl-6}" y="${Y(v)+4}" fill="#9aa6cf" font-size="11" text-anchor="end">${fmtK(v)}</text>`;
+  const y0=new Date(t0).getUTCFullYear(),y1=new Date(t1).getUTCFullYear(),step=S.range==='all'?(narrow?4:2):1;
+  for(let y=y0+1;y<=y1;y+=step){const x=X(D(y+'-01-01'));g+=`<line x1="${x}" x2="${x}" y1="${pt}" y2="${pb}" stroke="#26346b"/><text x="${x}" y="${H-6}" fill="#9aa6cf" font-size="11" text-anchor="middle">${y}</text>`}
+  WIN.forEach((w,i)=>{const a=Math.max(X(w.a),pl),b=Math.max(X(w.b),a+3),yy=pb+10+i*12;g+=`<rect x="${a}" y="${pt}" width="${b-a}" height="${pb-pt}" fill="${w.c}" opacity=".07"/><rect x="${a}" y="${yy}" width="${b-a}" height="8" rx="2" fill="${w.c}"/>`});
+  const xT=X(TODAY);g+=`<line x1="${xT}" x2="${xT}" y1="${pt}" y2="${pb+strip}" stroke="#eef1fb" stroke-dasharray="3 3" opacity=".6"/>`;
+  if(+M.bal)g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(+M.bal)}" y2="${Y(+M.bal)}" stroke="#e8452c" stroke-dasharray="6 4" stroke-width="1.5"/>`;
+  g+=`<path d="${path(r=>r.ma)}" fill="none" stroke="#f7e463" stroke-width="1.6"/><path d="${path(r=>r.rp)}" fill="none" stroke="#4fc1c6" stroke-width="1.8"/><path d="${path(r=>r.p)}" fill="none" stroke="#eef1fb" stroke-width="1.4"/>`;
+  g+=`<circle class="pulse" cx="${xT}" cy="${Y(S.price)}" r="5" fill="#e8452c"/><g id="hv"></g>`;
+  s.innerHTML=g;
+  const tip=$('#pt');
+  s.onmousemove=e=>{const bx=s.getBoundingClientRect(),mx=e.clientX-bx.left,t=t0+(mx-pl)/(W-pl-pr)*(t1-t0);if(t<pts[0].t){tip.style.display='none';return}
+    let r=pts[pts.length-1];if(t<r.t){let a=0,b=pts.length-1;while(b-a>1){const m=(a+b)>>1;pts[m].t<t?a=m:b=m}r=pts[a]}
+    $('#hv').innerHTML=`<line x1="${X(r.t)}" x2="${X(r.t)}" y1="${pt}" y2="${pb}" stroke="#9aa6cf"/><circle cx="${X(r.t)}" cy="${Y(r.p)}" r="4" fill="#eef1fb"/>`;
+    tip.innerHTML=`<b>${dstr(r.t)}</b><br>Price ${usd(r.p)}<br><span style="color:#4fc1c6">Realized ${usd(r.rp)}</span><br><span style="color:#f7e463">200-week ${usd(r.ma)}</span>`;
+    tip.style.display='block';tip.style.left=Math.min(Math.max(mx+12,0),W-tip.offsetWidth)+'px';tip.style.top='12px'};
+  s.onmouseleave=()=>{tip.style.display='none';const h=$('#hv');if(h)h.innerHTML=''};
+}
+
+function drawOv(){
+  const s=$('#ov'),W=s.clientWidth,H=s.clientHeight;if(!W||!S.cycles)return;
+  const pl=W<520?38:48,pr=10,pt=10,pb=H-26,dMax=520,X=d=>pl+d/dMax*(W-pl-pr),Y=v=>pt+(-v)/0.9*(pb-pt);
+  let g='';
+  for(let v=0;v>=-0.9;v-=0.1){const y=Y(v);g+=`<line x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}" stroke="#26346b"/><text x="${pl-6}" y="${y+4}" fill="#9aa6cf" font-size="11" text-anchor="end">${Math.round(v*100)}%</text>`}
+  for(let d=0;d<=dMax;d+=100)g+=`<text x="${X(d)}" y="${H-6}" fill="#9aa6cf" font-size="11" text-anchor="middle">${d===0?'Peak':'Day '+d}</text>`;
+  g+=`<rect x="${X(364)}" y="${pt}" width="${X(406)-X(364)}" height="${pb-pt}" fill="#4fc1c6" opacity=".1"/>`;
+  for(const c of S.cycles){const d=c.pts.map((p,i)=>(i?'L':'M')+X(p.d).toFixed(1)+','+Y(p.v).toFixed(1)).join('');
+    g+=`<path d="${d}" fill="none" stroke="${c.c}" stroke-width="${c.cur?2.6:1.5}" opacity="${c.cur?1:.85}"/>`;
+    if(!c.cur)g+=`<circle cx="${X(c.lo.d)}" cy="${Y(c.lo.v)}" r="4" fill="${c.c}"/>`;
+    else{const l=c.pts[c.pts.length-1];g+=`<circle class="pulse" cx="${X(l.d)}" cy="${Y(l.v)}" r="5" fill="${c.c}"/>`}}
+  g+='<g id="ohv"></g>';s.innerHTML=g;
+  $('#olg').innerHTML=S.cycles.map(c=>`<span><i style="background:${c.c}"></i>${c.y} peak ${usd(c.pk.p)} → ${c.cur?'now day '+c.pts[c.pts.length-1].d+', '+pct(c.pts[c.pts.length-1].v,0):'low day '+c.lo.d+', '+pct(c.lo.v,0)}</span>`).join('');
+  const tip=$('#ot');
+  s.onmousemove=e=>{const bx=s.getBoundingClientRect(),mx=e.clientX-bx.left,d=Math.round((mx-pl)/(W-pl-pr)*dMax);if(d<0||d>dMax){tip.style.display='none';return}
+    $('#ohv').innerHTML=`<line x1="${X(d)}" x2="${X(d)}" y1="${pt}" y2="${pb}" stroke="#9aa6cf"/>`;
+    tip.innerHTML=`<b>Day ${d}</b>`+S.cycles.map(c=>{const p=c.pts.find(q=>q.d>=d);return`<br><span style="color:${c.c}">${c.y}: ${p&&p.d-d<3?pct(p.v,0):'—'}</span>`}).join('');
+    tip.style.display='block';tip.style.left=Math.min(Math.max(mx+12,0),W-tip.offsetWidth)+'px';tip.style.top='12px'};
+  s.onmouseleave=()=>{tip.style.display='none';const h=$('#ohv');if(h)h.innerHTML=''};
+}
+
+$('#rng').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.range=b.dataset.r;for(const x of $('#rng').children)x.setAttribute('aria-pressed',x===b);drawPrice()});
+const ro=new ResizeObserver(()=>{drawPrice();drawOv()});ro.observe($('#pf'));ro.observe($('#of'));
+load().catch(e=>{$('#verdict').textContent='Something went wrong loading data';$('#lede').textContent=String(e)});
+}
+</script>
+</body></html>
