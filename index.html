@@ -190,7 +190,7 @@ function render(){
   const cards=[['Buy gradually through the window',`He dollar-cost averages from 1 July of the midterm year instead of calling the low: day ${dcaDays} of that plan today.`],
     ['Q4 of a midterm year: don\'t sell','He calls it the one time in the cycle not to sell. Today is '+(new Date(TODAY).getUTCMonth()>=9?'inside':'outside')+' that quarter.'],
     ['Switch rule','Assume the time path. If a sudden crash resets price indicators early (March 2020), switch to the price path. A 30–40% weekly drop → bottom call. Now: '+pct(S.wk,1)+' from the 7-day high.'],
-    ['Then confirm on the chart','The window says when to watch; the wiki\'s bottom confirmation checklist says when the turn is real: a higher low, a break of a swing high, volume.']];
+    ['Then confirm on the chart','The window says when to watch; chart structure says when the turn is real: a higher low, a break of a swing high, volume.']];
   $('#cards').innerHTML=cards.map(c=>`<div class="card"><h3>${esc(c[0])}</h3><p>${esc(c[1])}</p></div>`).join('');
   $('#stamp').textContent='Loaded '+new Date().toLocaleString()+'.'+(S.errs.length?' Unavailable: '+S.errs.join(', ')+'.':'');
   drawPrice();drawOv();
